@@ -103,6 +103,11 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .orgList .num{color:var(--c)}
 .orgList b{display:block;font-size:16px}
 .orgList small{display:block;color:var(--dim);font-size:13px}
+.orgList small.ok{color:var(--lime);font-weight:700}
+.syncBar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 0}
+.syncBar .note{margin:0}
+.sync{text-align:center;font-size:14px;color:var(--dim);margin:0 0 14px}
+.pickLine{margin:0;font-weight:700;color:var(--c)}
 .orgList .go{margin-left:auto;color:var(--dim);font-weight:800}
 .orgCard{background:var(--card);border:1.5px solid var(--c);border-radius:18px;padding:16px;box-shadow:0 0 24px -8px var(--c)}
 .orgCard h2{margin:0;font-family:Pacifico,cursive;font-weight:400;font-size:32px;line-height:1.2;color:var(--c);text-shadow:0 0 6px var(--c),0 0 18px var(--c)}
@@ -168,7 +173,12 @@ body.sub .logo{width:130px}body.sub h1{font-size:26px}body.sub .script{font-size
       <input type="url" id="base" inputmode="url">
       <p class="note" style="margin:6px 0 0">Os QR codes usam este link. Depois de partilhares a app, cola aqui o link público.</p>
     </div>
+    <div class="syncBar">
+      <p class="note" id="syncInfo" aria-live="polite"></p>
+      <button class="btn" id="refresh">Atualizar</button>
+    </div>
     <ul class="orgList" id="orgList"></ul>
+    <p class="note" style="text-align:center;margin-top:14px"><a href="" id="sheetLink" target="_blank" rel="noopener" style="color:var(--dim)">Abrir a folha Google com as escolhas</a></p>
   </main>
 
   <!-- VISTA: ORGANIZAÇÃO — detalhe -->
@@ -187,6 +197,9 @@ body.sub .logo{width:130px}body.sub h1{font-size:26px}body.sub .script{font-size
 {
 /* ====== DADOS — editar aqui ======
    guests: preencher com os nomes dos convidados de cada mesa (até 10). Vazio = mostra "Lugar 1..10". */
+/* Web app do Google Apps Script ligado à folha "Christmas Dinner 2026 – Escolhas Karaoke" */
+const SHEET_URL = "";
+const SHEET_VIEW = "https://docs.google.com/spreadsheets/d/1OEHz5kNFmjtz8HmMrAqb_qY7uAWfu6Ww0YzLIeTRr-A/edit";
 const BASE_URL = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : "";
 const C = {lime:"#b5f23d", coral:"#ff5d6c", gold:"#f6c94d", ice:"#9fe8ff"};
 const TABLES = [
@@ -250,7 +263,7 @@ q.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); q.bl
 
 /* ---------- Mesa ---------- */
 const ytIcon = `<svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" rx="4" fill="#ff0033"/><path d="M8 4l5 3-5 3z" fill="#fff"/></svg>`;
-function drawTable(n){
+function drawTable(n, msg){
   const t = TABLES[n-1], pick = store.get("km-"+n);
   const body = document.getElementById("tBody");
   body.style.setProperty("--c", t.c);
@@ -274,13 +287,60 @@ function drawTable(n){
        </div>
      </article>`).join("")}
    </div>
+   ${SHEET_URL ? `<p class="sync" id="sync" aria-live="polite">${msg || "Basta uma pessoa escolher. Se mudarem de ideias, a última escolha é a que conta."}</p>` : ""}
    <details class="panel" open>
      <summary>Quem está nesta mesa</summary>
      <ol class="guests">${guestsOf(t).map(g=>`<li>${esc(g)}</li>`).join("")}</ol>
    </details>`;
   body.querySelectorAll(".pick").forEach(b=>b.addEventListener("click",()=>{
-    const i=b.dataset.i; store.set("km-"+n, store.get("km-"+n)===i?null:i); drawTable(n);
+    const i=b.dataset.i, next = store.get("km-"+n)===i ? null : i;
+    store.set("km-"+n, next);
+    drawTable(n, "A enviar a vossa escolha…");
+    saveRemote(n, next==null ? null : +next).then(ok=>{
+      if(location.hash !== "#mesa-"+n) return;
+      drawTable(n, ok ? (next==null ? "Escolha anulada." : "Escolha enviada ✓ A organização já sabe a vossa música.")
+                      : "Não foi possível enviar. Verifica a internet e toca outra vez em Escolher.");
+    });
   }));
+}
+function syncTable(n){
+  if(!SHEET_URL) return;
+  loadRemote().then(r=>{
+    if(!r || location.hash !== "#mesa-"+n) return;
+    const i = idxOf(n, r[n]);
+    if(i>=0 && String(i)!==store.get("km-"+n)){ store.set("km-"+n, String(i)); drawTable(n); }
+  });
+}
+
+/* ---------- Folha partilhada ---------- */
+let remote = null, remoteErr = false, remoteAt = null;
+async function loadRemote(){
+  if(!SHEET_URL) return null;
+  try{
+    const r = await fetch(SHEET_URL + (SHEET_URL.includes("?") ? "&" : "?") + "t=" + Date.now());
+    const j = await r.json();
+    const m = {};
+    (j.escolhas || []).forEach(e=>{ if(e && e.musica) m[+e.mesa] = e; });
+    remote = m; remoteErr = false; remoteAt = new Date();
+  }catch(e){ remoteErr = true; }
+  return remote;
+}
+async function saveRemote(n, i){
+  if(!SHEET_URL) return true;
+  const t = TABLES[n-1], sg = i==null ? ["",""] : t.songs[i];
+  try{
+    const r = await fetch(SHEET_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body: JSON.stringify({mesa:n, estilo:t.style, musica:sg[1], cantor:sg[0]})});
+    const j = await r.json();
+    return !!(j && j.ok);
+  }catch(e){ return false; }
+}
+const idxOf = (n, e) => e ? TABLES[n-1].songs.findIndex(x=>x[1]===e.musica) : -1;
+function pickText(n){
+  if(!SHEET_URL) return "Ligação à folha ainda não configurada";
+  if(!remote) return remoteErr ? "Sem ligação à folha" : "A carregar…";
+  const e = remote[n];
+  return e ? "Música escolhida: " + e.musica + " – " + e.cantor : "Música escolhida: por escolher";
 }
 
 /* ---------- Organização ---------- */
@@ -292,10 +352,15 @@ function qrSvg(text){
   return qr.createSvgTag({cellSize:4, margin:2, scalable:true});
 }
 function drawQr(){
-  const pick = n => store.get("km-"+n);
+  const info = document.getElementById("syncInfo");
+  const done = remote ? Object.keys(remote).length : 0;
+  info.textContent = !SHEET_URL ? "As escolhas ainda não estão ligadas à folha Google."
+    : remoteErr ? "Não foi possível ler a folha. Tenta Atualizar."
+    : remote ? `${done} de ${TABLES.length} mesas já escolheram · atualizado às ${remoteAt.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"})}`
+    : "A carregar escolhas…";
   document.getElementById("orgList").innerHTML =
     `<li><a href="#org-0" style="--c:#fff"><span class="num">★</span><span><b>Entrada</b><small>QR da lista de mesas</small></span><span class="go">›</span></a></li>` +
-    TABLES.map((t,i)=>`<li><a href="#org-${i+1}" style="--c:${t.c}"><span class="num">${i+1}</span><span><b>Mesa ${esc(t.style)}</b><small>${guestsOf(t).length} convidados</small></span><span class="go">›</span></a></li>`).join("");
+    TABLES.map((t,i)=>`<li><a href="#org-${i+1}" style="--c:${t.c}"><span class="num">${i+1}</span><span><b>Mesa ${esc(t.style)}</b><small class="${remote && remote[i+1] ? "ok" : ""}">${esc(pickText(i+1))}</small></span><span class="go">›</span></a></li>`).join("");
 }
 let fromOrg = -1;
 function drawOrg(n){
@@ -315,6 +380,8 @@ function drawOrg(n){
     </div>
     <p class="note" style="text-align:center;margin:4px 0 0">Para imprimir: captura de ecrã do QR, ou abre o link no computador e imprime.</p>
     ${isEntry ? `<h3>Mostra</h3><p class="note" style="margin:0">A lista das 10 mesas com os nomes e a pesquisa. Não revela o karaoke.</p>` : `
+    <h3>Música escolhida</h3>
+    <p class="pickLine" id="orgPick">${esc(pickText(n).replace("Música escolhida: ",""))}</p>
     <h3>Convidados (${guestsOf(t).length})</h3>
     <ol>${guestsOf(t).map(g=>`<li>${esc(g)}</li>`).join("")}</ol>
     <h3>Músicas</h3>
@@ -340,13 +407,24 @@ function route(){
   document.body.classList.toggle("sub", !isM);
   document.body.classList.toggle("tv", isT);
   const bo = document.getElementById("backOrg");
-  if(isT) drawTable(n); else if(isQ){ fromOrg=-1; drawQr(); } else if(isO) drawOrg(on); else drawMap();
+  if(isT){ drawTable(n); syncTable(n); } else if(isQ){ fromOrg=-1; drawQr(); refreshOrg(); } else if(isO){ drawOrg(on); refreshOrg(); } else drawMap();
   const showBack = (isT && fromOrg===n) || (isM && fromOrg===0);
   bo.hidden = !showBack; if(showBack) bo.href = "#org-" + fromOrg;
   fitTitle();
   window.scrollTo(0,0);
 }
 addEventListener("hashchange", route);
+function refreshOrg(){
+  if(!SHEET_URL) return;
+  loadRemote().then(()=>{
+    if(location.hash === "#qr") drawQr();
+    const m = location.hash.match(/^#org-(\d+)$/), el = document.getElementById("orgPick");
+    if(m && el && +m[1] > 0) el.textContent = pickText(+m[1]).replace("Música escolhida: ","");
+  });
+}
+document.getElementById("refresh").addEventListener("click", refreshOrg);
+document.getElementById("sheetLink").href = SHEET_VIEW;
+setInterval(()=>{ if(location.hash === "#qr" || /^#org-/.test(location.hash)) refreshOrg(); }, 20000);
 /* DINNER com a mesma largura que CHRISTMAS */
 function fitTitle(){
   const xm=document.getElementById("xm"), dn=document.getElementById("dn");
