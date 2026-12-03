@@ -107,6 +107,18 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .syncBar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 0}
 .syncBar .note{margin:0}
 .sync{text-align:center;font-size:14px;color:var(--dim);margin:0 0 14px}
+.song.off{opacity:.45}
+.btn.pick.done{background:var(--c);color:#111;border-color:var(--c);cursor:default}
+.dlg{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
+.dlgBox{width:min(100%,380px);background:#141815;border:1.5px solid var(--c);border-radius:20px;padding:22px 20px 18px;text-align:center;box-shadow:0 0 40px -6px var(--c)}
+.dlgT{margin:0 0 12px;font-weight:800;font-size:20px;line-height:1.25;text-wrap:balance}
+.dlgSong b{display:block;font-size:19px;color:var(--c);text-shadow:0 0 10px var(--c)}
+.dlgSong span{display:block;color:var(--dim);font-size:15px}
+.dlgW{margin:12px 0 0;font-weight:700;color:var(--coral)}
+.dlgM{margin:8px 0 0;font-size:14px;color:var(--gold);min-height:1em}
+.dlgA{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.dlgA .btn{width:100%;font-size:16px}
+.dlgA .btn:disabled{opacity:.6}
 .pickLine{margin:0;font-weight:700;color:var(--c)}
 .orgList .go{margin-left:auto;color:var(--dim);font-weight:800}
 .orgCard{background:var(--card);border:1.5px solid var(--c);border-radius:18px;padding:16px;box-shadow:0 0 24px -8px var(--c)}
@@ -137,6 +149,15 @@ body.sub .logo{width:130px}body.sub h1{font-size:26px}body.sub .script{font-size
 </style>
 </head>
 <body>
+<div id="dlg" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="dlgBox">
+    <p id="dlgT" class="dlgT">Tem a certeza que é esta música?</p>
+    <div id="dlgSong" class="dlgSong"></div>
+    <p class="dlgW">Não podem voltar atrás.</p>
+    <p id="dlgMsg" class="dlgM" aria-live="polite"></p>
+    <div class="dlgA"><button class="btn" id="dlgNo">Não</button><button class="btn main" id="dlgYes">Sim</button></div>
+  </div>
+</div>
 <a id="backOrg" class="btn main orgFab" href="#qr" hidden>← Voltar à organização</a>
 <div class="wrap">
   <header class="top">
@@ -264,7 +285,7 @@ q.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); q.bl
 /* ---------- Mesa ---------- */
 const ytIcon = `<svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" rx="4" fill="#ff0033"/><path d="M8 4l5 3-5 3z" fill="#fff"/></svg>`;
 function drawTable(n, msg){
-  const t = TABLES[n-1], pick = store.get("km-"+n);
+  const t = TABLES[n-1], pick = store.get("km-"+n), locked = pick!=null;
   const body = document.getElementById("tBody");
   body.style.setProperty("--c", t.c);
   body.innerHTML = `
@@ -274,41 +295,75 @@ function drawTable(n, msg){
      <div class="reveal">Surpresa! Esta noite há karaoke.</div>
      <p>Escolham <b>uma</b> destas 3 músicas para cantar no karaoke. São apenas 2 minutos de cantoria e há prémio para a melhor mesa. Divirtam-se!</p>
    </div>
-   ${pick!=null ? `<div class="chosen"><span>A música da vossa mesa</span><b>${esc(t.songs[pick][1])}</b><span>${esc(t.songs[pick][0])}</span></div>` : ""}
+   ${locked ? `<div class="chosen"><span>A música da vossa mesa</span><b>${esc(t.songs[pick][1])}</b><span>${esc(t.songs[pick][0])}</span></div>` : ""}
    <div class="songs">
     ${t.songs.map(([a,s,l],i)=>`
-     <article class="song${pick==i?" on":""}">
+     <article class="song${pick==i?" on":""}${locked && pick!=i?" off":""}">
        <span class="n">${i+1}</span>
        <h3>${esc(s)}</h3>
        <p class="art">${esc(a)}</p>
        <div class="row">
          <a class="btn yt" href="${esc(l||yt(a,s))}" target="_blank" rel="noopener">${ytIcon} YouTube</a>
-         <button class="btn pick" data-i="${i}" aria-pressed="${pick==i}">${pick==i?"✓ Escolhida":"Escolher"}</button>
+         ${locked ? (pick==i ? `<span class="btn pick done">✓ Escolhida</span>` : "")
+                  : `<button class="btn pick" data-i="${i}">Escolher</button>`}
        </div>
      </article>`).join("")}
    </div>
-   ${SHEET_URL ? `<p class="sync" id="sync" aria-live="polite">${msg || "Basta uma pessoa escolher. Se mudarem de ideias, a última escolha é a que conta."}</p>` : ""}
+   <p class="sync" id="sync" aria-live="polite">${msg || (locked ? "Escolha feita. Já não é possível mudar." : "Basta uma pessoa escolher. Pensem bem: depois de confirmada, a escolha não pode ser mudada.")}</p>
    <details class="panel" open>
      <summary>Quem está nesta mesa</summary>
      <ol class="guests">${guestsOf(t).map(g=>`<li>${esc(g)}</li>`).join("")}</ol>
    </details>`;
-  body.querySelectorAll(".pick").forEach(b=>b.addEventListener("click",()=>{
-    const i=b.dataset.i, next = store.get("km-"+n)===i ? null : i;
-    store.set("km-"+n, next);
-    drawTable(n, "A enviar a vossa escolha…");
-    saveRemote(n, next==null ? null : +next).then(ok=>{
-      if(location.hash !== "#mesa-"+n) return;
-      drawTable(n, ok ? (next==null ? "Escolha anulada." : "Escolha enviada ✓ A organização já sabe a vossa música.")
-                      : "Não foi possível enviar. Verifica a internet e toca outra vez em Escolher.");
-    });
-  }));
+  body.querySelectorAll("button.pick").forEach(b=>b.addEventListener("click",()=>askConfirm(n, +b.dataset.i)));
 }
+
+/* ---------- Confirmação ---------- */
+const dlg = document.getElementById("dlg");
+let dlgBack = null;
+function closeDlg(){ dlg.hidden = true; document.body.style.overflow = ""; if(dlgBack) dlgBack.focus(); }
+function askConfirm(n, i){
+  const t = TABLES[n-1], [a, sg] = t.songs[i];
+  dlgBack = document.activeElement;
+  dlg.style.setProperty("--c", t.c);
+  document.getElementById("dlgSong").innerHTML = `<b>${esc(sg)}</b><span>${esc(a)}</span>`;
+  document.getElementById("dlgMsg").textContent = "";
+  const yes = document.getElementById("dlgYes"), no = document.getElementById("dlgNo");
+  yes.disabled = no.disabled = false; yes.textContent = "Sim";
+  dlg.hidden = false; document.body.style.overflow = "hidden";
+  no.focus();
+  no.onclick = closeDlg;
+  yes.onclick = async ()=>{
+    yes.disabled = no.disabled = true; yes.textContent = "A enviar…";
+    if(!SHEET_URL){ store.set("km-"+n, String(i)); closeDlg(); drawTable(n, "Escolha feita ✓"); return; }
+    const r = await loadRemote();
+    if(r && r[n] && idxOf(n, r[n])>=0){
+      store.set("km-"+n, String(idxOf(n, r[n]))); closeDlg();
+      drawTable(n, "A vossa mesa já tinha escolhido esta música. A escolha está fechada."); return;
+    }
+    const res = await saveRemote(n, i);
+    if(res && res.ok){
+      store.set("km-"+n, String(i)); closeDlg();
+      drawTable(n, "Escolha enviada ✓ A organização já sabe a vossa música."); return;
+    }
+    if(res && res.locked){
+      const j = idxOf(n, res);
+      if(j>=0) store.set("km-"+n, String(j));
+      closeDlg(); drawTable(n, "A vossa mesa já tinha escolhido esta música. A escolha está fechada."); return;
+    }
+    yes.disabled = no.disabled = false; yes.textContent = "Tentar outra vez";
+    document.getElementById("dlgMsg").textContent = "Não foi possível enviar. Verifica a internet.";
+  };
+}
+dlg.addEventListener("click", e=>{ if(e.target === dlg && !document.getElementById("dlgNo").disabled) closeDlg(); });
+addEventListener("keydown", e=>{ if(e.key==="Escape" && !dlg.hidden && !document.getElementById("dlgNo").disabled) closeDlg(); });
+
 function syncTable(n){
   if(!SHEET_URL) return;
   loadRemote().then(r=>{
     if(!r || location.hash !== "#mesa-"+n) return;
-    const i = idxOf(n, r[n]);
-    if(i>=0 && String(i)!==store.get("km-"+n)){ store.set("km-"+n, String(i)); drawTable(n); }
+    const i = idxOf(n, r[n]), cur = store.get("km-"+n);
+    if(i>=0 && String(i)!==cur){ store.set("km-"+n, String(i)); drawTable(n); }
+    else if(i<0 && cur!=null){ store.set("km-"+n, null); drawTable(n); }
   });
 }
 
@@ -331,9 +386,8 @@ async function saveRemote(n, i){
   try{
     const r = await fetch(SHEET_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
       body: JSON.stringify({mesa:n, estilo:t.style, musica:sg[1], cantor:sg[0]})});
-    const j = await r.json();
-    return !!(j && j.ok);
-  }catch(e){ return false; }
+    return await r.json();
+  }catch(e){ return null; }
 }
 const idxOf = (n, e) => e ? TABLES[n-1].songs.findIndex(x=>x[1]===e.musica) : -1;
 function pickText(n){
