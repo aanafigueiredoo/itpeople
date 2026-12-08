@@ -119,8 +119,12 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .dlgA{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .dlgA .btn{width:100%;font-size:16px}
 .dlgA .btn:disabled{opacity:.6}
-.how{margin:0 0 6px;font-size:15px;color:var(--dim)}
-.how h3{margin:0 0 6px;font-size:17px;color:var(--ink)}
+.howBtn{text-align:center;margin:0 0 4px}
+.howBtn .btn{border-color:var(--c);color:var(--c)}
+.dlgBox.how{text-align:left;max-height:88vh;overflow:auto}
+.how #howClose{width:100%;margin-top:16px;font-size:16px}
+.how{font-size:15px;color:var(--dim)}
+.how h3{margin:0 0 8px;font-size:20px;color:var(--ink)}
 .how p{margin:0 0 8px}
 .how ol{margin:0 0 10px;padding-left:0;list-style:none;counter-reset:k;display:grid;gap:8px}
 .how li{counter-increment:k;display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-weight:600}
@@ -156,6 +160,20 @@ body.sub .logo{width:130px}body.sub h1{font-size:26px}body.sub .script{font-size
 </style>
 </head>
 <body>
+<div id="howDlg" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="howT">
+  <div class="dlgBox how">
+    <h3 id="howT">Como funciona?</h3>
+    <p>Para cada mesa, foi atribuído um estilo musical e 3 músicas. Portanto:</p>
+    <ol>
+      <li>Escolham uma música</li>
+      <li>Façam a melhor interpretação de Karaoke que conseguirem</li>
+      <li>Recebam os pontos atribuídos pelas restantes mesas</li>
+    </ol>
+    <p>No final, ganha a mesa com maior pontuação ou, em caso de empate, a mesa vencedora será escolhida pelo júri.</p>
+    <p class="promise">Prometemos não avaliar afinação, portanto, deixem a vergonha na mesa e deem tudo em palco.</p>
+    <button class="btn main" id="howClose">Fechar</button>
+  </div>
+</div>
 <div id="dlg" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgT">
   <div class="dlgBox">
     <p id="dlgT" class="dlgT">Tem a certeza que é esta música?</p>
@@ -302,17 +320,7 @@ function drawTable(n, msg){
      <div class="reveal">Surpresa! É noite de Karaoke</div>
      <p>A vossa mesa tem disponíveis 3 músicas e deverão escolher <b>1</b> para interpretar no Karaoke. Mas atenção, terão apenas 2 minutos para convencerem as outras mesas a dar-vos nota 10.</p>
    </div>
-   <section class="how panel">
-     <h3>Como funciona?</h3>
-     <p>Para cada mesa, foi atribuído um estilo musical e 3 músicas. Portanto:</p>
-     <ol>
-       <li>Escolham uma música</li>
-       <li>Façam a melhor interpretação de Karaoke que conseguirem</li>
-       <li>Recebam os pontos atribuídos pelas restantes mesas</li>
-     </ol>
-     <p>No final, ganha a mesa com maior pontuação ou, em caso de empate, a mesa vencedora será escolhida pelo júri.</p>
-     <p class="promise">Prometemos não avaliar afinação, portanto, deixem a vergonha na mesa e deem tudo em palco.</p>
-   </section>
+   <div class="howBtn"><button class="btn" id="howOpen">Como funciona?</button></div>
    ${locked ? `<div class="chosen"><span>A música da vossa mesa</span><b>${esc(t.songs[pick][1])}</b><span>${esc(t.songs[pick][0])}</span></div>` : ""}
    <div class="songs">
     ${t.songs.map(([a,s,l],i)=>`
@@ -333,7 +341,17 @@ function drawTable(n, msg){
      <ol class="guests">${guestsOf(t).map(g=>`<li>${esc(g)}</li>`).join("")}</ol>
    </details>`;
   body.querySelectorAll("button.pick").forEach(b=>b.addEventListener("click",()=>askConfirm(n, +b.dataset.i)));
+  body.querySelector("#howOpen").addEventListener("click", e=>openHow(t.c, e.currentTarget));
 }
+
+/* ---------- Como funciona ---------- */
+const howDlg = document.getElementById("howDlg");
+let howBack = null;
+function openHow(c, from){ howBack = from; howDlg.style.setProperty("--c", c); howDlg.hidden = false; document.body.style.overflow = "hidden"; document.getElementById("howClose").focus(); }
+function closeHow(){ howDlg.hidden = true; document.body.style.overflow = ""; if(howBack) howBack.focus(); }
+document.getElementById("howClose").addEventListener("click", closeHow);
+howDlg.addEventListener("click", e=>{ if(e.target === howDlg) closeHow(); });
+addEventListener("keydown", e=>{ if(e.key==="Escape" && !howDlg.hidden) closeHow(); });
 
 /* ---------- Confirmação ---------- */
 const dlg = document.getElementById("dlg");
