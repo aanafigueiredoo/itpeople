@@ -119,6 +119,13 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .dlgA{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .dlgA .btn{width:100%;font-size:16px}
 .dlgA .btn:disabled{opacity:.6}
+.how{margin:0 0 6px;font-size:15px;color:var(--dim)}
+.how h3{margin:0 0 6px;font-size:17px;color:var(--ink)}
+.how p{margin:0 0 8px}
+.how ol{margin:0 0 10px;padding-left:0;list-style:none;counter-reset:k;display:grid;gap:8px}
+.how li{counter-increment:k;display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-weight:600}
+.how li::before{content:counter(k);flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:var(--c);border:2px solid var(--c);box-shadow:0 0 8px var(--c)}
+.how .promise{margin:0;color:var(--ink);font-weight:700}
 .pickLine{margin:0;font-weight:700;color:var(--c)}
 .orgList .go{margin-left:auto;color:var(--dim);font-weight:800}
 .orgCard{background:var(--card);border:1.5px solid var(--c);border-radius:18px;padding:16px;box-shadow:0 0 24px -8px var(--c)}
@@ -292,9 +299,20 @@ function drawTable(n, msg){
    <div class="tHead">
      <div class="tNum">Mesa</div>
      <div class="tStyle">${esc(t.style)}</div>
-     <div class="reveal">Surpresa! Esta noite há karaoke.</div>
-     <p>Escolham <b>uma</b> destas 3 músicas para cantar no karaoke. São apenas 2 minutos de cantoria e há prémio para a melhor mesa. Divirtam-se!</p>
+     <div class="reveal">Surpresa! É noite de Karaoke</div>
+     <p>A vossa mesa tem disponíveis 3 músicas e deverão escolher <b>1</b> para interpretar no Karaoke. Mas atenção, terão apenas 2 minutos para convencerem as outras mesas a dar-vos nota 10.</p>
    </div>
+   <section class="how panel">
+     <h3>Como funciona?</h3>
+     <p>Para cada mesa, foi atribuído um estilo musical e 3 músicas. Portanto:</p>
+     <ol>
+       <li>Escolham uma música</li>
+       <li>Façam a melhor interpretação de Karaoke que conseguirem</li>
+       <li>Recebam os pontos atribuídos pelas restantes mesas</li>
+     </ol>
+     <p>No final, ganha a mesa com maior pontuação ou, em caso de empate, a mesa vencedora será escolhida pelo júri.</p>
+     <p class="promise">Prometemos não avaliar afinação, portanto, deixem a vergonha na mesa e deem tudo em palco.</p>
+   </section>
    ${locked ? `<div class="chosen"><span>A música da vossa mesa</span><b>${esc(t.songs[pick][1])}</b><span>${esc(t.songs[pick][0])}</span></div>` : ""}
    <div class="songs">
     ${t.songs.map(([a,s,l],i)=>`
