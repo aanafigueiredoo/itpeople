@@ -119,6 +119,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .dlgA{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .dlgA .btn{width:100%;font-size:16px}
 .dlgA .btn:disabled{opacity:.6}
+.songsT{margin:22px 0 -4px;font-size:18px;font-weight:800}
 .howBtn{text-align:center;margin:0 0 4px}
 .howBtn .btn{border-color:var(--c);color:var(--c)}
 .dlgBox.how{text-align:left;max-height:88vh;overflow:auto}
@@ -322,6 +323,7 @@ function drawTable(n, msg){
    </div>
    <div class="howBtn"><button class="btn" id="howOpen">Como funciona?</button></div>
    ${locked ? `<div class="chosen"><span>A música da vossa mesa</span><b>${esc(t.songs[pick][1])}</b><span>${esc(t.songs[pick][0])}</span></div>` : ""}
+   <h3 class="songsT">Músicas da mesa:</h3>
    <div class="songs">
     ${t.songs.map(([a,s,l],i)=>`
      <article class="song${pick==i?" on":""}${locked && pick!=i?" off":""}">
