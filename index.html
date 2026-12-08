@@ -398,6 +398,25 @@ function syncTable(n){
 }
 
 /* ---------- Folha partilhada ---------- */
+/* Nomes: lidos do separador "Pessoas" da folha; os nomes no código são só a reserva */
+function applyPeople(list, save){
+  const g = TABLES.map(()=>[]);
+  list.forEach(p=>{
+    const n = parseInt(p && p.mesa, 10), nome = String((p && p.nome) || "").trim();
+    if(nome && n>=1 && n<=TABLES.length) g[n-1].push(nome);
+  });
+  if(!g.some(x=>x.length)) return;
+  const changed = TABLES.some((t,i)=>t.guests.join("|") !== g[i].join("|"));
+  TABLES.forEach((t,i)=>{ t.guests = g[i]; });
+  if(save) store.set("km-pessoas", JSON.stringify(list));
+  if(changed && save){
+    const h = location.hash;
+    if(!h || h==="#mesas" || h==="#croqui") drawMap();
+    const o = h.match(/^#org-(\d+)$/); if(o && +o[1]>0) drawOrg(+o[1]);
+  }
+}
+try{ const c = JSON.parse(store.get("km-pessoas") || "null"); if(Array.isArray(c)) applyPeople(c, false); }catch(e){}
+
 let remote = null, remoteErr = false, remoteAt = null;
 async function loadRemote(){
   if(!SHEET_URL) return null;
@@ -407,6 +426,7 @@ async function loadRemote(){
     const m = {};
     (j.escolhas || []).forEach(e=>{ if(e && e.musica) m[+e.mesa] = e; });
     remote = m; remoteErr = false; remoteAt = new Date();
+    if(Array.isArray(j.pessoas) && j.pessoas.length) applyPeople(j.pessoas, true);
   }catch(e){ remoteErr = true; }
   return remote;
 }
@@ -508,6 +528,7 @@ function refreshOrg(){
 }
 document.getElementById("refresh").addEventListener("click", refreshOrg);
 document.getElementById("sheetLink").href = SHEET_VIEW;
+loadRemote();
 setInterval(()=>{ if(location.hash === "#qr" || /^#org-/.test(location.hash)) refreshOrg(); }, 20000);
 /* DINNER com a mesma largura que CHRISTMAS */
 function fitTitle(){
