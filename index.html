@@ -338,10 +338,7 @@ function drawTable(n, msg){
      </article>`).join("")}
    </div>
    <p class="sync" id="sync" aria-live="polite">${msg || (locked ? "Escolha feita. Já não é possível mudar." : "Basta uma pessoa escolher. Pensem bem: depois de confirmada, a escolha não pode ser mudada.")}</p>
-   <details class="panel" open>
-     <summary>Quem está nesta mesa</summary>
-     <ol class="guests">${guestsOf(t).map(g=>`<li>${esc(g)}</li>`).join("")}</ol>
-   </details>`;
+`;
   body.querySelectorAll("button.pick").forEach(b=>b.addEventListener("click",()=>askConfirm(n, +b.dataset.i)));
   body.querySelector("#howOpen").addEventListener("click", e=>openHow(t.c, e.currentTarget));
 }
