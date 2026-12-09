@@ -128,6 +128,11 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .how li{counter-increment:k;display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-weight:600}
 .how li::before{content:counter(k);flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:var(--c);border:2px solid var(--c);box-shadow:0 0 8px var(--c)}
 .how .promise{margin:0;color:var(--ink);font-weight:700}
+.how .step{display:flex;gap:12px;align-items:flex-start;margin:0 0 14px}
+.how .ico{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:18px;border:2px solid var(--c);box-shadow:0 0 10px var(--c)}
+.how h4{margin:2px 0 2px;font-size:16px;color:var(--ink)}
+.how .step p{margin:0}
+.how .tie{margin:16px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
 .pickLine{margin:0;font-weight:700;color:var(--c)}
 .orgList .go{margin-left:auto;color:var(--dim);font-weight:800}
 .orgCard{background:var(--card);border:1.5px solid var(--c);border-radius:18px;padding:16px;box-shadow:0 0 24px -8px var(--c)}
@@ -161,14 +166,12 @@ body.sub .logo{width:130px}body.sub h1{font-size:26px}body.sub .script{font-size
 <div id="howDlg" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="howT">
   <div class="dlgBox how">
     <h3 id="howT">Como funciona?</h3>
-    <p>Para cada mesa, foi atribuído um estilo musical e 3 músicas. Portanto:</p>
-    <ol>
-      <li>Escolham uma música</li>
-      <li>Façam a melhor interpretação de Karaoke que conseguirem</li>
-      <li>Recebam os pontos atribuídos pelas restantes mesas</li>
-    </ol>
-    <p>No final, ganha a mesa com maior pontuação ou, em caso de empate, a mesa vencedora será escolhida pelo júri.</p>
-    <p class="promise">Prometemos não avaliar afinação, portanto, deixem a vergonha na mesa e deem tudo em palco.</p>
+    <div class="step"><span class="ico" aria-hidden="true">🤘</span><div><h4>Escolham o vosso hit</h4><p>Cada mesa tem um estilo musical e três músicas à escolha. Escolham a vossa: podem decidir democraticamente ou deixar que a pessoa mais entusiasmada da mesa tome conta disso.</p></div></div>
+    <div class="step"><span class="ico" aria-hidden="true">🎤</span><div><h4>Dois minutos de fama</h4><p>Subam ao palco e deem tudo durante dois minutos. Aceitam-se solos imaginários, coreografias duvidosas e poses de estrela. Partir instrumentos está fora do orçamento.</p></div></div>
+    <div class="step"><span class="ico" aria-hidden="true">⭐</span><div><h4>Os colegas vão avaliar</h4><p>As restantes mesas vão pontuar a vossa atuação.</p></div></div>
+    <div class="step"><span class="ico" aria-hidden="true">🏆</span><div><h4>A glória tem prémio</h4><p>A mesa com maior pontuação ganha XXXXXXX, além do direito de recordar esta vitória aos restantes colegas durante toda a noite.</p></div></div>
+    <p class="tie">Em caso de empate, o Eduardo Vieitas, a Carla Varela e a Ana Figueiredo serão o nosso júri que decidirá a mesa vencedora.</p>
+    <p class="promise">Vamos avaliar sobretudo a performance: atitude, criatividade e entrega! Por isso, deixem a vergonha na mesa e brilhem no palco!</p>
     <button class="btn main" id="howClose">Fechar</button>
   </div>
 </div>
@@ -343,7 +346,7 @@ function drawTable(n, msg){
 /* ---------- Como funciona ---------- */
 const howDlg = document.getElementById("howDlg");
 let howBack = null;
-function openHow(c, from){ howBack = from; howDlg.style.setProperty("--c", c); howDlg.hidden = false; document.body.style.overflow = "hidden"; document.getElementById("howClose").focus(); }
+function openHow(c, from){ howBack = from; howDlg.style.setProperty("--c", c); howDlg.hidden = false; document.body.style.overflow = "hidden"; document.getElementById("howClose").focus({preventScroll:true}); howDlg.querySelector(".dlgBox").scrollTop = 0; }
 function closeHow(){ howDlg.hidden = true; document.body.style.overflow = ""; if(howBack) howBack.focus(); }
 document.getElementById("howClose").addEventListener("click", closeHow);
 howDlg.addEventListener("click", e=>{ if(e.target === howDlg) closeHow(); });
